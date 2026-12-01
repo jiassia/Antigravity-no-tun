@@ -465,7 +465,7 @@ function Repair-Shortcuts {
     Save-State $state
 }
 function Start-Gui {
-    if (-not $script:Gui) { Write-Host '未安装 GUI；CLI 配置已完成。'; return }
+    if (-not $script:Gui) { Write-Host '未安装 GUI；CLI 配置已完成。'; return $true }
     $argument='--proxy-server='+$script:Proxy
     $state=Read-State; $originalArgs=''
     if ($state -and $ShortcutId -ge 0) {
@@ -484,9 +484,15 @@ function Start-Gui {
     }
     $knownDetached=$state -and $state.guiDetachedOutput -eq 1 -and $state.guiSessionVersion -eq 1 -and $state.guiProcessId -eq $main.ProcessId
     if ($main -and ($main.CommandLine -notlike ('*'+$argument+'*') -or -not $knownDetached)) {
-        $savedSession=Stop-AntigravityGuiForRestart $main
-        $state | Add-Member -NotePropertyName pendingGuiSession -NotePropertyValue $savedSession.backupPath -Force
-        Save-State $state
+        if (-not $savedSession) {
+            try { $savedSession=Stop-AntigravityGuiForRestart $main }
+            catch { Write-Warning $_.Exception.Message }
+            if ($savedSession) {
+                $state | Add-Member -NotePropertyName pendingGuiSession -NotePropertyValue $savedSession.backupPath -Force
+                Save-State $state
+            }
+        }
+        if (-not (Wait-AntigravityGuiExit $script:Gui)) { return $false }
         $main=$null
     }
     if (-not ('AgyProxy.DetachedProcess' -as [type])) {
@@ -509,6 +515,7 @@ function Start-Gui {
         $state | Add-Member -NotePropertyName pendingGuiSession -NotePropertyValue $null -Force
         Save-State $state
     }
+    return $true
 }
 function Restore-Settings {
     $state=Read-State
@@ -582,7 +589,12 @@ try {
     if ($Mode -in @('Repair','Launch')) { Repair-Shortcuts }
     if ($Mode -in @('Launch','Cli')) { Write-Stage 5 '启动软件' }
     else { Write-Stage 5 '保留当前软件进程' }
-    if ($Mode -eq 'Launch') { Start-Gui }
+    if ($Mode -eq 'Launch' -and -not (Start-Gui)) {
+        $message='代理配置已保存。请保存工作并退出 Antigravity，再通过已配置的启动入口打开。'
+        Write-Status 'restart_required' $message
+        Write-Host $message -ForegroundColor Yellow
+        exit 0
+    }
     if ($Mode -eq 'Cli') {
         if (-not $script:Cli) { throw '没有找到 agy CLI。请先安装 CLI。' }
         $env:AGY_PROXY_CLI=$script:Cli

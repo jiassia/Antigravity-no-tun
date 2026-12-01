@@ -106,6 +106,22 @@ function Stop-AntigravityGuiForRestart($Process) {
     throw ('GUI 未正常退出，已保留当前进程。请保存工作并关闭软件后重试；草稿副本：'+$saved.backupPath)
 }
 
+function Wait-AntigravityGuiExit([string]$ExecutablePath) {
+    $shell=$null
+    while (@(Get-AntigravityGuiProcesses $ExecutablePath).Count) {
+        if (-not $shell) { $shell=New-Object -ComObject WScript.Shell }
+        $action=$shell.Popup(
+            '请在 Antigravity 中保存工作并完全退出，然后点击「重试」。启动器会使用已配置的代理重新打开软件。点击「取消」可稍后再启动。',
+            0,'Antigravity 需要重新启动',53)
+        if ($action -ne 4) { return $false }
+        for ($attempt=0;$attempt -lt 10;$attempt++) {
+            if (-not @(Get-AntigravityGuiProcesses $ExecutablePath).Count) { return $true }
+            Start-Sleep -Milliseconds 500
+        }
+    }
+    return $true
+}
+
 function Restore-AntigravityGuiSession($Snapshot, [string]$ExecutablePath) {
     if (-not $Snapshot) { return }
     Write-Host '  正在等待 GUI 就绪并恢复已保存的输入草稿...'
