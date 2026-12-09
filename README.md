@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **本项目的使命至此完成。** [Google Antigravity App v2.39.0](https://antigravity.google/docs/changelog/) 已修复 Windows 桌面客户端的登录和后端请求忽略系统代理的问题。更新到该版本或更新版本后，配置好可用的系统代理即可使用，无需开启 TUN，也无需再运行本工具。
+
 # Antigravity-no-tun
 
 在 Windows 上自动查找 Antigravity 和 `agy` CLI，检测本机代理并配置启动环境，无需开启 TUN。
